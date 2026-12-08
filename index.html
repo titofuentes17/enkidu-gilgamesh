@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Observatorio Astrofísico — Sistema Binario Enkidu y Gilgamesh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            space: {
+              950: '#04060b',
+              900: '#080c16',
+              850: '#0d1322',
+              800: '#131c31',
+              700: '#1c2947',
+            },
+            accent: {
+              cyan: '#38bdf8',
+              amber: '#fbbf24',
+              orange: '#fb923c',
+              emerald: '#34d399',
+              purple: '#a78bfa'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #04060b;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(8, 12, 22, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.6);
+    }
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px;
+      background: rgba(56, 189, 248, 0.25);
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #04060b;
+      margin-top: -5px;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    .glass-panel {
+      background: rgba(8, 13, 24, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+    }
+    .badge-glow {
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-space-950 text-slate-200">
+
+  <!-- Lienzo Principal de Simulación Astrofísica -->
+  <canvas id="simCanvas"></canvas>
+
+  <!-- Barra Superior HUD: Título, Reloj Orbital, Conservación de Energía y Escala -->
+  <header class="fixed top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Identidad del Observatorio -->
+    <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="relative flex items-center justify-center w-8 h-8 rounded-lg bg-space-800 border border-amber-400/30">
+        <span class="w-3 h-3 rounded-full bg-amber-300 shadow-[0_0_10px_#fde047] -translate-x-1"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shadow-[0_0_8px_#f97316] translate-x-1"></span>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xs sm:text-sm font-bold tracking-wider uppercase text-slate-100">Sistema Enkidu & Gilgamesh</h1>
+          <span class="hidden md:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">N-CUERPOS VERLET</span>
+        </div>
+        <p class="text-[10px] sm:text-xs text-slate-400 font-mono">
+          1,75 M☉ · 1,33 L☉ · 2 Soles · 12 Planetas · 3 Cinturones
+        </p>
+      </div>
+    </div>
+
+    <!-- Telemetría Global del Sistema (Tiempo y Conservación Física) -->
+    <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-4 pointer-events-auto">
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Tiempo Simulado</div>
+        <div class="font-mono text-xs sm:text-sm font-semibold text-cyan-300">
+          <span id="hudYears">0,00</span> <span class="text-slate-400 text-xs">años</span>
+          <span class="text-slate-600 mx-1">|</span>
+          <span id="hudDays">0,0</span> <span class="text-slate-400 text-xs">días</span>
+        </div>
+      </div>
+      <div class="hidden lg:block h-7 w-px bg-slate-700/70"></div>
+      <div class="hidden lg:block">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Deriva Energía ΔE/E₀</div>
+        <div id="hudEnergyDrift" class="font-mono text-xs text-emerald-400">0.00e+0</div>
+      </div>
+      <div class="h-7 w-px bg-slate-700/70"></div>
+      <!-- Selector de Escala Espacial -->
+      <div class="flex items-center bg-space-900/90 p-0.5 rounded-lg border border-slate-700/80">
+        <button id="btnScaleLog" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-cyan-500/25 text-cyan-200 border border-cyan-400/40" title="Escala Logarítmica para visualizar simultáneamente el par binario (0,14 UA) y los gigantes exteriores (56 UA)">
+          Logarítmica
+        </button>
+        <button id="btnScaleLinear" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all" title="Escala Lineal astronómica real">
+          Lineal (Real)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Panel Izquierdo Plegable: Catálogo de Bloques, Fronteras y Capas -->
+  <aside id="leftSidebar" class="fixed top-20 sm:top-16 left-2 bottom-24 sm:bottom-20 z-20 w-72 max-w-[85vw] flex flex-col gap-2 transition-transform duration-300 pointer-events-none">
+    <!-- Botón Toggle Móvil/Escritorio -->
+    <button id="toggleLeftBtn" class="pointer-events-auto self-start glass-panel rounded-lg px-2.5 py-1.5 text-xs font-medium text-cyan-300 hover:bg-space-800 flex items-center gap-1.5">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span id="toggleLeftLabel">Catálogo y Capas</span>
+    </button>
+
+    <div id="leftPanelContent" class="glass-panel rounded-xl flex-1 flex flex-col overflow-hidden pointer-events-auto">
+      <!-- Pestañas internas -->
+      <div class="grid grid-cols-2 border-b border-slate-800 bg-space-900/60 text-xs font-medium">
+        <button id="tabBodies" class="py-2 text-cyan-300 border-b-2 border-cyan-400 bg-cyan-500/10">Cuerpos (14)</button>
+        <button id="tabLayers" class="py-2 text-slate-400 hover:text-slate-200">Capas & Lab</button>
+      </div>
+
+      <!-- Contenido Pestaña 1: Lista Jerárquica por Bloques y Fronteras -->
+      <div id="viewBodies" class="flex-1 overflow-y-auto p-2.5 space-y-2 text-xs">
+        <!-- Se rellena dinámicamente desde JS -->
+      </div>
+
+      <!-- Contenido Pestaña 2: Capas Visuales y Laboratorio Astrofísico -->
+      <div id="viewLayers" class="hidden flex-1 overflow-y-auto p-3 space-y-3.5 text-xs">
+        <div>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-cyan-300 mb-2">Capas del Observatorio</h3>
+          <div class="space-y-2">
+            <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-space-800/60">
+              <span>Órbitas de referencia</span>
+              <input type="checkbox" id="chkOrbits" checked class="accent-cyan-400 w-4 h-4 rounded">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-space-800/60">
+              <span>Estelas dinámicas (N-cuerpos)</span>
+              <input type="checkbox" id="chkTrails" checked class="accent-cyan-400 w-4 h-4 rounded">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-space-800/60">
+              <span>Banda Zona Habitable (1,1–2,25 UA)</span>
+              <input type="checkbox" id="chkHabitable" checked class="accent-cyan-400 w-4 h-4 rounded">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-space-800/60">
+              <span>Línea de Hielo (~3,1 UA)</span>
+              <input type="checkbox" id="chkFrostLine" checked class="accent-cyan-400 w-4 h-4 rounded">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-space-800/60">
+              <span>Puntos Lagrange L4 / L5 (Planeta 1)</span>
+              <input type="checkbox" id="chkLagrange" checked class="accent-cyan-400 w-4 h-4 rounded">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-space-800/60">
+              <span>Cinturones de Asteroides (3)</span>
+              <input type="checkbox" id="chkBelts" checked class="accent-cyan-400 w-4 h-4 rounded">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-space-800/60">
+              <span>Etiquetas de cuerpos</span>
+              <input type="checkbox" id="chkLabels" checked class="accent-cyan-400 w-4 h-4 rounded">
+            </label>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-amber-300 mb-2">Laboratorio de Perturbaciones</h3>
+          <p class="text-[11px] text-slate-400 mb-2.5 leading-relaxed">
+            Modifica en vivo la masa estelar para observar cómo afecta la estabilidad orbital y los puntos troyanos L4.
+          </p>
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-amber-300">Masa Enkidu (G2V)</span>
+                <span id="lblMassA" class="font-mono">1,00 M☉</span>
+              </div>
+              <input type="range" id="sliderMassA" min="0.50" max="1.60" step="0.05" value="1.00" class="w-full">
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-orange-400">Masa Gilgamesh (K3V)</span>
+                <span id="lblMassB" class="font-mono">0,75 M☉</span>
+              </div>
+              <input type="range" id="sliderMassB" min="0.30" max="1.30" step="0.05" value="0.75" class="w-full">
+            </div>
+            <button id="btnResetSystem" class="w-full py-2 px-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-medium transition-colors flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Restaurar Condiciones Iniciales
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Panel Derecho: Inspector Astrofísico Detallado del Cuerpo Seleccionado -->
+  <aside id="rightInspector" class="fixed top-20 sm:top-16 right-2 bottom-24 sm:bottom-20 z-20 w-80 max-w-[90vw] glass-panel rounded-xl flex flex-col overflow-hidden transition-all duration-300">
+    <div class="px-3.5 py-2.5 border-b border-slate-800 bg-space-900/70 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span id="inspColorDot" class="w-3 h-3 rounded-full bg-amber-300 shadow-[0_0_8px_#fbbf24]"></span>
+        <span id="inspRegionBadge" class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">CENTRO BINARIO</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btnTrackSelected" class="px-2 py-1 rounded text-[11px] font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 hover:bg-cyan-500/30 transition-colors" title="Centrar cámara continuamente en este cuerpo">
+          Siguiendo
+        </button>
+        <button id="btnCloseInspector" class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white" title="Minimizar inspector">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs">
+      <!-- Nombre y Clasificación -->
+      <div>
+        <h2 id="inspName" class="text-base font-bold text-white leading-tight">Enkidu (Estrella A)</h2>
+        <p id="inspSubtitle" class="text-cyan-300/90 text-xs mt-0.5">Enana amarilla espectral G2V</p>
+        <p id="inspDesc" class="text-slate-400 text-[11px] mt-2 leading-relaxed bg-space-900/60 p-2.5 rounded-lg border border-slate-800/80">
+          Estrella primaria del sistema binario. Junto con Gilgamesh forma un par cerrado separado por 0,14 UA que completa una revolución cada 14,5 días alrededor de su baricentro común.
+        </p>
+      </div>
+
+      <!-- Parámetros Físicos del Catálogo (PDF) -->
+      <div>
+        <h3 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Parámetros del Catálogo</h3>
+        <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+          <div class="bg-space-900/80 p-2 rounded-lg border border-slate-800">
+            <div class="text-[9px] text-slate-500 uppercase">Semieje / Órbita</div>
+            <div id="inspOrbitRef" class="text-slate-200 font-semibold">0,14 UA (mutua)</div>
+          </div>
+          <div class="bg-space-900/80 p-2 rounded-lg border border-slate-800">
+            <div class="text-[9px] text-slate-500 uppercase">Año Orbital</div>
+            <div id="inspPeriodRef" class="text-slate-200 font-semibold">14,5 días</div>
+          </div>
+          <div class="bg-space-900/80 p-2 rounded-lg border border-slate-800">
+            <div class="text-[9px] text-slate-500 uppercase">Radio</div>
+            <div id="inspRadiusRef" class="text-slate-200 font-semibold">1,00 R☉</div>
+          </div>
+          <div class="bg-space-900/80 p-2 rounded-lg border border-slate-800">
+            <div class="text-[9px] text-slate-500 uppercase">Masa Física</div>
+            <div id="inspMassRef" class="text-slate-200 font-semibold">1,00 M☉</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Telemetría Física en Tiempo Real (N-Cuerpos) -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">Telemetría en Tiempo Real</h3>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        </div>
+        <div class="space-y-1.5 font-mono text-[11px]">
+          <div class="flex justify-between items-center bg-space-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800/90">
+            <span class="text-slate-400">Dist. al Baricentro:</span>
+            <span id="telDist" class="text-white font-semibold">0,060 UA</span>
+          </div>
+          <div class="flex justify-between items-center bg-space-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800/90">
+            <span class="text-slate-400">Velocidad Orbital:</span>
+            <span id="telVel" class="text-cyan-300 font-semibold">45,2 km/s</span>
+          </div>
+          <div id="rowFlux" class="flex justify-between items-center bg-space-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800/90">
+            <span class="text-slate-400">Irradiancia (Enk+Gil):</span>
+            <span id="telFlux" class="text-amber-300 font-semibold">1,00 S⊕</span>
+          </div>
+          <div id="rowTemp" class="flex justify-between items-center bg-space-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800/90">
+            <span class="text-slate-400">Temp. Equilibrio (Teq):</span>
+            <span id="telTemp" class="text-orange-300 font-semibold">288 K (15 °C)</span>
+          </div>
+          <div id="rowTrojan" class="hidden flex justify-between items-center bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-amber-500/30">
+            <span class="text-amber-200">Ángulo Fase Δθ (L4):</span>
+            <span id="telTrojanAngle" class="text-amber-300 font-bold">+60,00°</span>
+          </div>
+          <div class="flex justify-between items-center bg-space-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800/90">
+            <span class="text-slate-400">Energía Específica ε:</span>
+            <span id="telEnergy" class="text-slate-300">-12,4 UA²/yr²</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini gráfico de irradiancia / pulso binario en vivo para planetas -->
+      <div id="fluxHistoryBox" class="bg-space-900/80 p-2.5 rounded-lg border border-slate-800">
+        <div class="flex justify-between items-center text-[10px] text-slate-400 mb-1">
+          <span>Modulación Térmica Binaria (14,5 d)</span>
+          <span id="telTempDelta" class="font-mono text-amber-300">ΔT: ±0,0 K</span>
+        </div>
+        <canvas id="fluxMiniCanvas" class="w-full h-12 rounded bg-space-950/90 border border-slate-800/70"></canvas>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Botón Flotante para Reabrir Inspector si fue cerrado -->
+  <button id="btnOpenInspector" class="hidden fixed top-20 sm:top-16 right-2 z-20 glass-panel rounded-lg px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-space-800">
+    Mostrar Inspector
+  </button>
+
+  <!-- Barra Inferior de Control Temporal y Enfoque de Cámara -->
+  <footer class="fixed bottom-2 left-2 right-2 z-20 flex flex-col lg:flex-row items-center justify-between gap-2 pointer-events-none">
+    <!-- Controles de Tiempo -->
+    <div class="glass-panel rounded-xl px-3 py-2 flex flex-wrap items-center justify-center gap-2.5 pointer-events-auto w-full lg:w-auto">
+      <button id="btnPlayPause" class="px-3 py-1.5 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-xs font-semibold flex items-center gap-1.5 transition-all">
+        <span id="playIcon">❚❚</span>
+        <span id="playText">Pausar</span>
+      </button>
+
+      <div class="flex items-center gap-2 min-w-[170px] sm:min-w-[220px]">
+        <span class="text-[11px] text-slate-400 whitespace-nowrap">Velocidad:</span>
+        <input type="range" id="speedSlider" min="0" max="100" value="32" class="flex-1">
+        <span id="speedLabel" class="font-mono text-[11px] text-cyan-300 w-24 text-right">15,0 días/s</span>
+      </div>
+
+      <!-- Presets de Velocidad -->
+      <div class="hidden sm:flex items-center gap-1">
+        <button data-speed="12" class="speed-preset px-2 py-1 rounded text-[10px] font-mono bg-space-800 hover:bg-space-700 text-slate-300 border border-slate-700">Binario (2d/s)</button>
+        <button data-speed="35" class="speed-preset px-2 py-1 rounded text-[10px] font-mono bg-space-800 hover:bg-space-700 text-slate-300 border border-slate-700">Interior (20d/s)</button>
+        <button data-speed="68" class="speed-preset px-2 py-1 rounded text-[10px] font-mono bg-space-800 hover:bg-space-700 text-slate-300 border border-slate-700">Gigantes (2yr/s)</button>
+        <button data-speed="95" class="speed-preset px-2 py-1 rounded text-[10px] font-mono bg-space-800 hover:bg-space-700 text-slate-300 border border-slate-700">Exterior (40yr/s)</button>
+      </div>
+    </div>
+
+    <!-- Botones de Enfoque Rápido por Regiones -->
+    <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto max-w-full pointer-events-auto">
+      <span class="text-[10px] uppercase tracking-wider text-slate-500 px-1.5 hidden sm:inline">Enfoque:</span>
+      <button data-focus="binary" class="focus-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-space-800/90 hover:bg-cyan-500/20 text-amber-200 border border-amber-400/25 whitespace-nowrap transition-colors">
+        ★ Par Binario
+      </button>
+      <button data-focus="block1" class="focus-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-space-800/90 hover:bg-cyan-500/20 text-slate-200 border border-slate-700 whitespace-nowrap transition-colors">
+        Bloque 1 (Troyanos)
+      </button>
+      <button data-focus="block2" class="focus-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-space-800/90 hover:bg-cyan-500/20 text-emerald-300 border border-emerald-500/25 whitespace-nowrap transition-colors">
+        Bloque 2 (Habitable)
+      </button>
+      <button data-focus="block3" class="focus-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-space-800/90 hover:bg-cyan-500/20 text-slate-200 border border-slate-700 whitespace-nowrap transition-colors">
+        Bloque 3 (Gigantes)
+      </button>
+      <button data-focus="full" class="focus-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 whitespace-nowrap transition-colors">
+        Sistema Completo (56 UA)
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * SIMULACIÓN ASTROFÍSICA N-CUERPOS: SISTEMA BINARIO "ENKIDU Y GILGAMESH"
+     * ============================================================================
+     * Unidades canónicas astronómicas:
+     *  - Distancia: Unidades Astronómicas (UA)
+     *  - Masa: Masas Solares (M_sun)
+     *  - Tiempo: Años Terrestres (yr)
+     *  - Constante Gravitacional: G = 4 * pi^2  [UA^3 / (M_sun * yr^2)]
+     *  - Factor de conversión masa terrestre -> solar: 1 M_earth = 3.003489e-6 M_sun
+     *  - Factor de conversión velocidad: 1 UA/yr = 4.74047 km/s
+     */
+
+    const G = 4 * Math.PI * Math.PI;
+    const M_EARTH_IN_SUN = 3.003489596e-6;
+    const AU_PER_YR_TO_KMS = 4.74047046;
+    const DAYS_PER_YEAR = 365.25;
+
+    // Estado global de la simulación
+    const state = {
+      paused: false,
+      timeYears: 0,
+      simSpeedYearsPerSec: 15.0 / DAYS_PER_YEAR, // ~15 días por segundo por defecto
+      scaleMode: 'log', // 'log' | 'linear'
+      camera: {
+        x: 0, // En coordenadas de pantalla proyectadas
+        y: 0,
+        zoom: 1.0,
+        targetX: 0,
+        targetY: 0,
+        targetZoom: 1.0
+      },
+      selectedBodyId: 'enkidu',
+      trackSelected: false,
+      initialEnergy: 0,
+      energyDrift: 0,
+      layers: {
+        orbits: true,
+        trails: true,
+        habitable: true,
+        frostLine: true,
+        lagrange: true,
+        belts: true,
+        labels: true
+      },
+      starMassA: 1.00,
+      starMassB: 0.75,
+      fluxHistory: [] // Historial reciente de temperatura/irradiancia del cuerpo seleccionado
+    };
+
+    // Catálogo completo de cuerpos y regiones extraído fielmente del documento
+    const SYSTEM_CATALOG = [
+      {
+        id: 'enkidu',
+        block: 'Centro Binario',
+        blockShort: 'CENTRO ★',
+        name: 'Enkidu (Estrella A)',
+        shortName: 'Enkidu',
+        type: 'star',
+        subtitle: 'Enana amarilla espectral G2V',
+        description: 'Estrella primaria análoga al Sol (1,00 M☉, 1,00 L☉). Orbita el baricentro común junto con Gilgamesh a una separación mutua de 0,14 UA con un período de 14,5 días.',
+        orbitAU: 0.06, // Distancia al baricentro: a * mB / (mA + mB) = 0.14 * 0.75 / 1.75
+        orbitText: '0,14 UA (mutua)',
+        periodText: '14,5 días',
+        radiusText: '1,00 R☉',
+        massText: '1,00 M☉',
+        massSolar: 1.00,
+        luminosity: 1.00,
+        visualRadius: 11,
+        color: '#fde047',
+        glowColor: 'rgba(253, 224, 71, 0.55)',
+        albedo: 0
+      },
+      {
+        id: 'gilgamesh',
+        block: 'Centro Binario',
+        blockShort: 'CENTRO ★',
+        name: 'Gilgamesh (Estrella B)',
+        shortName: 'Gilgamesh',
+        type: 'star',
+        subtitle: 'Enana naranja espectral K3V',
+        description: 'Estrella compañera naranja (0,75 M☉, 0,33 L☉). Su movimiento orbital cada 14,5 días provoca modulaciones térmicas y luminosas periódicas en todos los planetas del sistema.',
+        orbitAU: 0.08, // 0.14 * 1.00 / 1.75
+        orbitText: '0,14 UA (mutua)',
+        periodText: '14,5 días',
+        radiusText: '0,78 R☉',
+        massText: '0,75 M☉',
+        massSolar: 0.75,
+        luminosity: 0.33,
+        visualRadius: 9,
+        color: '#fb923c',
+        glowColor: 'rgba(251, 146, 60, 0.50)',
+        albedo: 0
+      },
+      {
+        id: 'p1',
+        block: 'Bloque 1 — Región Interior',
+        blockShort: 'BLOQUE 1 · #1',
+        name: 'Planeta 1 (Troyano mayor)',
+        shortName: 'P1 Troyano Mayor',
+        type: 'planet',
+        subtype: 'lava',
+        subtitle: 'Súper-Mercurio volcánico (0,65 R⊕)',
+        description: 'Mundo rocoso ultracaliente con océanos de magma y grietas de lava incandescentes. Su masa domina la órbita de 0,46 UA, anclando gravitacionalmente al Planeta 2 en su punto de Lagrange L4 (+60°).',
+        orbitAU: 0.46,
+        orbitText: '0,46 UA',
+        periodText: '86 días',
+        radiusText: '0,65 R⊕',
+        massText: '0,45 M⊕',
+        massSolar: 0.45 * M_EARTH_IN_SUN,
+        initialAngle: 0.3,
+        visualRadius: 5.5,
+        color: '#ef4444',
+        secondaryColor: '#f97316',
+        albedo: 0.10
+      },
+      {
+        id: 'p2',
+        block: 'Bloque 1 — Región Interior',
+        blockShort: 'BLOQUE 1 · #2',
+        name: 'Planeta 2 (Troyano menor)',
+        shortName: 'P2 Troyano L4',
+        type: 'planet',
+        subtype: 'rocky',
+        subtitle: 'Enano rocoso en punto L4 (+60°)',
+        description: 'Planeta enano co-orbital situado exactamente 60° por delante del Planeta 1 en el punto estable de Lagrange L4. Experimenta libración gravitacional real en torno a +60° bajo el influjo del par binario.',
+        orbitAU: 0.46,
+        orbitText: '0,46 UA (L4 +60°)',
+        periodText: '86 días',
+        radiusText: '0,22 R⊕',
+        massText: '0,011 M⊕',
+        massSolar: 0.011 * M_EARTH_IN_SUN,
+        initialAngle: 0.3 + Math.PI / 3, // Exactamente +60 grados delante de P1
+        visualRadius: 3.4,
+        color: '#d6d3d1',
+        secondaryColor: '#78716c',
+        albedo: 0.12
+      },
+      {
+        id: 'p3',
+        block: 'Bloque 1 — Región Interior',
+        blockShort: 'BLOQUE 1 · #3',
+        name: 'Planeta 3 (Núcleo férreo)',
+        shortName: 'P3 Núcleo Férreo',
+        type: 'planet',
+        subtype: 'iron',
+        subtitle: 'Rocoso denso metálico sin atmósfera',
+        description: 'Remanente planetario despojado de su manto silicatado, compuesto mayoritariamente por hierro y níquel cristalino de altísima densidad y albedo metálico.',
+        orbitAU: 0.64,
+        orbitText: '0,64 UA',
+        periodText: '141 días',
+        radiusText: '0,48 R⊕',
+        massText: '0,20 M⊕',
+        massSolar: 0.20 * M_EARTH_IN_SUN,
+        initialAngle: 2.1,
+        visualRadius: 4.6,
+        color: '#94a3b8',
+        secondaryColor: '#475569',
+        albedo: 0.22
+      },
+      {
+        id: 'p4',
+        block: 'Bloque 1 — Región Interior',
+        blockShort: 'BLOQUE 1 · #4',
+        name: 'Planeta 4 (Tipo Venus)',
+        shortName: 'P4 Tipo Venus',
+        type: 'planet',
+        subtype: 'venus',
+        subtitle: 'Invernadero denso (colonias nube)',
+        description: 'Mundo de atmósfera superdensa rica en CO₂ y ácido sulfúrico. Aunque su superficie es abrasadora, las capas altas de su atmósfera albergan ciudades flotantes (colonias nube).',
+        orbitAU: 0.82,
+        orbitText: '0,82 UA',
+        periodText: '205 días',
+        radiusText: '0,96 R⊕',
+        massText: '0,85 M⊕',
+        massSolar: 0.85 * M_EARTH_IN_SUN,
+        initialAngle: 4.2,
+        visualRadius: 6.2,
+        color: '#fcd34d',
+        secondaryColor: '#d97706',
+        albedo: 0.65,
+        greenhouseBoost: 240 // Efecto invernadero denso en Kelvin
+      },
+      {
+        id: 'p5',
+        block: 'Bloque 2 — Zona Habitable',
+        blockShort: 'BLOQUE 2 · #5',
+        name: 'Planeta 5 (Habitable A)',
+        shortName: 'P5 Habitable A',
+        type: 'planet',
+        subtype: 'arid_hab',
+        subtitle: 'Sub-Tierra árida (Vida nativa 1)',
+        description: 'Primer mundo de la zona habitable (1,22 UA). Planeta desértico y estepario con mares interiores poco profundos donde evolucionó la primera biosfera nativa del sistema.',
+        orbitAU: 1.22,
+        orbitText: '1,22 UA',
+        periodText: '372 días',
+        radiusText: '0,84 R⊕',
+        massText: '0,58 M⊕',
+        massSolar: 0.58 * M_EARTH_IN_SUN,
+        initialAngle: 1.0,
+        visualRadius: 6.0,
+        color: '#e07a5f',
+        secondaryColor: '#3d5a80',
+        albedo: 0.28,
+        greenhouseBoost: 22
+      },
+      {
+        id: 'p6',
+        block: 'Bloque 2 — Zona Habitable',
+        blockShort: 'BLOQUE 2 · #6',
+        name: 'Planeta 6 (Habitable B)',
+        shortName: 'P6 Habitable B',
+        type: 'planet',
+        subtype: 'earth_twin',
+        subtitle: 'Gemelo terrestre (Vida nativa 2)',
+        description: 'Análogo terrestre casi exacto (1,02 R⊕) situado en el corazón templado de la zona habitable (1,60 UA), con océanos globales y una segunda biosfera nativa independiente.',
+        orbitAU: 1.60,
+        orbitText: '1,60 UA',
+        periodText: '559 días',
+        radiusText: '1,02 R⊕',
+        massText: '1,06 M⊕',
+        massSolar: 1.06 * M_EARTH_IN_SUN,
+        initialAngle: 3.4,
+        visualRadius: 6.8,
+        color: '#38bdf8',
+        secondaryColor: '#10b981',
+        albedo: 0.31,
+        greenhouseBoost: 33
+      },
+      {
+        id: 'p7',
+        block: 'Bloque 2 — Zona Habitable',
+        blockShort: 'BLOQUE 2 · #7',
+        name: 'Planeta 7 (Habitable C)',
+        shortName: 'P7 Habitable C',
+        type: 'planet',
+        subtype: 'superearth',
+        subtitle: 'Supertierra (Colonizada por A y B)',
+        description: 'Supertierra masiva (1,58 R⊕) en el borde exterior templado de la zona habitable (2,10 UA). Mundo frontera colonizado conjuntamente por las civilizaciones de los planetas 5 y 6.',
+        orbitAU: 2.10,
+        orbitText: '2,10 UA',
+        periodText: '840 días',
+        radiusText: '1,58 R⊕',
+        massText: '3,80 M⊕',
+        massSolar: 3.80 * M_EARTH_IN_SUN,
+        initialAngle: 5.3,
+        visualRadius: 7.8,
+        color: '#2dd4bf',
+        secondaryColor: '#0f766e',
+        albedo: 0.35,
+        greenhouseBoost: 48
+      },
+      {
+        id: 'p8',
+        block: 'Bloque 3 — Gigantes y Superplanetas',
+        blockShort: 'BLOQUE 3 · #8',
+        name: 'Planeta 8 (Gigante 1)',
+        shortName: 'P8 Gigante 1',
+        type: 'planet',
+        subtype: 'gas_giant_1',
+        subtitle: 'Gigante gaseoso (2 hab., 5 col., 10 inh.)',
+        description: 'Coloso gaseoso de 10,8 R⊕ más allá del Cinturón Principal. Posee un complejo sistema de 17 lunas mayores: 2 habitables por calentamiento de marea, 5 colonizadas y 10 inhóspitas.',
+        orbitAU: 5.40,
+        orbitText: '5,40 UA',
+        periodText: '9,5 años',
+        radiusText: '10,8 R⊕',
+        massText: '300 M⊕',
+        massSolar: 300 * M_EARTH_IN_SUN,
+        initialAngle: 0.7,
+        visualRadius: 13.5,
+        color: '#f59e0b',
+        secondaryColor: '#b45309',
+        albedo: 0.50,
+        moons: [
+          { dist: 20, speed: 6.5, size: 2.1, color: '#34d399' }, // Luna habitable 1
+          { dist: 25, speed: 4.8, size: 2.0, color: '#38bdf8' }, // Luna habitable 2
+          { dist: 31, speed: 3.4, size: 1.6, color: '#cbd5e1' }, // Luna colonizada
+          { dist: 37, speed: 2.5, size: 1.5, color: '#94a3b8' }
+        ]
+      },
+      {
+        id: 'p9',
+        block: 'Bloque 3 — Gigantes y Superplanetas',
+        blockShort: 'BLOQUE 3 · #9',
+        name: 'Planeta 9 (Gigante 2)',
+        shortName: 'P9 Gigante Anillado',
+        type: 'planet',
+        subtype: 'ringed_giant',
+        subtitle: 'Gigante anillado (~230 lunas, varias hab.)',
+        description: 'Majestuoso gigante gaseoso rodeado por un vasto sistema de anillos concéntricos y cerca de 230 satélites naturales, incluidos varios mundos oceánicos subglaciales habitables.',
+        orbitAU: 8.90,
+        orbitText: '8,90 UA',
+        periodText: '20,1 años',
+        radiusText: '9,1 R⊕',
+        massText: '110 M⊕',
+        massSolar: 110 * M_EARTH_IN_SUN,
+        initialAngle: 2.8,
+        visualRadius: 12.0,
+        color: '#fde68a',
+        secondaryColor: '#d97706',
+        hasRings: true,
+        albedo: 0.47,
+        moons: [
+          { dist: 26, speed: 5.2, size: 2.0, color: '#38bdf8' },
+          { dist: 32, speed: 3.9, size: 1.8, color: '#a78bfa' },
+          { dist: 38, speed: 2.9, size: 1.5, color: '#e2e8f0' }
+        ]
+      },
+      {
+        id: 'p10',
+        block: 'Bloque 3 — Gigantes y Superplanetas',
+        blockShort: 'BLOQUE 3 · #10',
+        name: 'Planeta 10 (Gigante 3)',
+        shortName: 'P10 Gigante Hielo 3',
+        type: 'planet',
+        subtype: 'ice_giant',
+        subtitle: 'Gigante de hielo (lunas colonizadas)',
+        description: 'Gigante de hielo rico en agua, amoníaco y metano atmosférico que le confiere un tono azul cian intenso. Sus lunas principales albergan estaciones de extracción de helio-3.',
+        orbitAU: 16.50,
+        orbitText: '16,5 UA',
+        periodText: '50,7 años',
+        radiusText: '4,4 R⊕',
+        massText: '18 M⊕',
+        massSolar: 18 * M_EARTH_IN_SUN,
+        initialAngle: 4.5,
+        visualRadius: 9.2,
+        color: '#22d3ee',
+        secondaryColor: '#0284c7',
+        albedo: 0.51,
+        moons: [
+          { dist: 16, speed: 4.5, size: 1.6, color: '#bae6fd' },
+          { dist: 21, speed: 3.2, size: 1.4, color: '#94a3b8' }
+        ]
+      },
+      {
+        id: 'p11',
+        block: 'Bloque 3 — Gigantes y Superplanetas',
+        blockShort: 'BLOQUE 3 · #11',
+        name: 'Planeta 11 (Gélido 4)',
+        shortName: 'P11 Gélido 4',
+        type: 'planet',
+        subtype: 'ice_giant',
+        subtitle: 'Gigante helado semiexplorado',
+        description: 'Cuarto gigante del bloque exterior (25,0 UA), envuelto en brumas de metano profundo y vientos supersónicos. Solo sus lunas interiores han sido cartografiadas.',
+        orbitAU: 25.00,
+        orbitText: '25,0 UA',
+        periodText: '94,5 años',
+        radiusText: '3,7 R⊕',
+        massText: '14 M⊕',
+        massSolar: 14 * M_EARTH_IN_SUN,
+        initialAngle: 1.5,
+        visualRadius: 8.5,
+        color: '#60a5fa',
+        secondaryColor: '#1d4ed8',
+        albedo: 0.45,
+        moons: [
+          { dist: 15, speed: 4.0, size: 1.5, color: '#cbd5e1' }
+        ]
+      },
+      {
+        id: 'p12',
+        block: 'Bloque 3 — Gigantes y Superplanetas',
+        blockShort: 'BLOQUE 3 · #12',
+        name: 'Planeta 12 (Gélido 5)',
+        shortName: 'P12 Gélido 5',
+        type: 'planet',
+        subtype: 'ice_giant',
+        subtitle: 'Gigante helado casi inexplorado',
+        description: 'El más lejano de los cinco superplanetas (36,5 UA), con un período orbital de 166,7 años. Marca la antesala de las fronteras criogénicas del sistema.',
+        orbitAU: 36.50,
+        orbitText: '36,5 UA',
+        periodText: '166,7 años',
+        radiusText: '3,3 R⊕',
+        massText: '11 M⊕',
+        massSolar: 11 * M_EARTH_IN_SUN,
+        initialAngle: 3.9,
+        visualRadius: 8.0,
+        color: '#818cf8',
+        secondaryColor: '#3730a3',
+        albedo: 0.42
+      },
+      {
+        id: 'p13',
+        block: 'Bloque 4 — Región Criogénica',
+        blockShort: 'BLOQUE 4 · #13',
+        name: 'Planeta 13 (Tipo Plutón)',
+        shortName: 'P13 Enano Helado',
+        type: 'planet',
+        subtype: 'dwarf_ice',
+        subtitle: 'Enano helado dentro del cinturón (46,5 UA)',
+        description: 'Planetoide criogénico de 0,19 R⊕ compuesto de hielos de nitrógeno, metano y agua, inmerso dentro del Cinturón Criogénico Exterior antes del límite orbital de 51–56 UA.',
+        orbitAU: 46.50,
+        orbitText: '46,5 UA',
+        periodText: '239,7 años',
+        radiusText: '0,19 R⊕',
+        massText: '0,0025 M⊕',
+        massSolar: 0.0025 * M_EARTH_IN_SUN,
+        initialAngle: 5.8,
+        visualRadius: 4.2,
+        color: '#e2e8f0',
+        secondaryColor: '#94a3b8',
+        albedo: 0.58
+      }
+    ];
+
+    // Definición de los 3 Cinturones de Asteroides y Fronteras del PDF
+    const ASTEROID_BELTS = [
+      {
+        id: 'belt1',
+        name: 'Frontera 1: Cinturón Interno',
+        subtitle: 'Estrecho; silicatos y metales',
+        rMin: 0.96,
+        rMax: 1.06,
+        count: 260,
+        color: '#a8a29e',
+        sizeRange: [0.8, 1.8],
+        particles: []
+      },
+      {
+        id: 'belt2',
+        name: 'Frontera 2: Cinturón Principal',
+        subtitle: 'Ancho y masivo (Línea de hielo)',
+        rMin: 2.75,
+        rMax: 3.70,
+        count: 680,
+        color: '#7dd3fc',
+        altColor: '#94a3b8',
+        sizeRange: [1.0, 2.5],
+        particles: []
+      },
+      {
+        id: 'belt3',
+        name: 'Frontera 3 y Exterior: Cinturón Criogénico',
+        subtitle: 'Hielos de metano, nitrógeno y agua (42–56 UA, pico en 51 UA)',
+        rMin: 42.0,
+        rMax: 56.0,
+        peakAU: 51.0,
+        count: 950,
+        color: '#bae6fd',
+        altColor: '#c4b5fd',
+        sizeRange: [1.1, 2.7],
+        particles: []
+      }
+    ];
+
+    // Cuerpos activos de la simulación física N-cuerpos
+    let bodies = [];
+    // Estrellas de fondo paralaje
+    let backgroundStars = [];
+
+    // Referencias DOM
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const fluxMiniCanvas = document.getElementById('fluxMiniCanvas');
+    const fluxCtx = fluxMiniCanvas.getContext('2d');
+
+    /**
+     * Inicializa las partículas de los 3 cinturones de asteroides con velocidades keplerianas
+     */
+    function initAsteroidBelts() {
+      const totalStarMass = state.starMassA + state.starMassB;
+      ASTEROID_BELTS.forEach(belt => {
+        belt.particles = [];
+        for (let i = 0; i < belt.count; i++) {
+          let r;
+          if (belt.peakAU) {
+            // Distribución concentrada alrededor de 51 UA (Último cinturón exterior) dentro de 42-56 UA
+            const mix = Math.random();
+            if (mix < 0.45) {
+              r = belt.peakAU + (Math.random() - 0.5) * 2.8;
+            } else {
+              r = belt.rMin + Math.random() * (belt.rMax - belt.rMin);
+            }
+          } else {
+            r = belt.rMin + Math.random() * (belt.rMax - belt.rMin);
+          }
+          const angle = Math.random() * Math.PI * 2;
+          // Velocidad angular kepleriana omega = sqrt(G * M_total / r^3)
+          const omega = Math.sqrt((G * totalStarMass) / Math.pow(r, 3));
+          const isAlt = belt.altColor && Math.random() > 0.45;
+          belt.particles.push({
+            r,
+            angle,
+            omega,
+            size: belt.sizeRange[0] + Math.random() * (belt.sizeRange[1] - belt.sizeRange[0]),
+            color: isAlt ? belt.altColor : belt.color,
+            alpha: 0.35 + Math.random() * 0.55
+          });
+        }
+      });
+    }
+
+    /**
+     * Inicializa las condiciones físicas N-Cuerpos (posiciones y velocidades iniciales exactas)
+     * garantizando momento lineal total cero (baricentro en (0,0)) y órbita troyana L4 exacta.
+     */
+    function initPhysicsSystem() {
+      state.timeYears = 0;
+      state.fluxHistory = [];
+      bodies = [];
+
+      const mA = state.starMassA;
+      const mB = state.starMassB;
+      const mTotalStars = mA + mB;
+      const sepAB = 0.14; // Separación mutua exacta del PDF: 0,14 UA
+
+      // Distancias al baricentro común (0,0)
+      const rA = sepAB * (mB / mTotalStars);
+      const rB = sepAB * (mA / mTotalStars);
+
+      // Velocidad angular orbital mutua: omega = sqrt(G * (mA + mB) / sepAB^3)
+      // Para mA=1.00, mB=0.75, sep=0.14 -> T = 2*pi / omega = 0.03966 yr = 14.48 días (~14,5 días del PDF)
+      const omegaAB = Math.sqrt((G * mTotalStars) / Math.pow(sepAB, 3));
+      const vA = omegaAB * rA;
+      const vB = omegaAB * rB;
+
+      // Clonar definiciones del catálogo
+      SYSTEM_CATALOG.forEach(def => {
+        const body = {
+          ...def,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          ax: 0,
+          ay: 0,
+          trail: [],
+          fluxSolar: 0,
+          fluxEnkidu: 0,
+          fluxGilgamesh: 0,
+          tempK: 0,
+          tempC: 0,
+          minTempRecent: Infinity,
+          maxTempRecent: -Infinity
+        };
+
+        if (body.id === 'enkidu') {
+          body.massSolar = mA;
+          body.x = -rA;
+          body.y = 0;
+          body.vx = 0;
+          body.vy = -vA;
+        } else if (body.id === 'gilgamesh') {
+          body.massSolar = mB;
+          body.x = rB;
+          body.y = 0;
+          body.vx = 0;
+          body.vy = vB;
+        } else {
+          // Planetas orbitando el baricentro del par binario
+          // Velocidad circular kepleriana respecto a la masa combinada M_total
+          const r = body.orbitAU;
+          const theta = body.initialAngle || 0;
+          // Corrección cuadrupolar ligera para órbita estable alrededor del par binario
+          const vCirc = Math.sqrt((G * mTotalStars) / r);
+
+          body.x = r * Math.cos(theta);
+          body.y = r * Math.sin(theta);
+          body.vx = -vCirc * Math.sin(theta);
+          body.vy = vCirc * Math.cos(theta);
+        }
+
+        bodies.push(body);
+      });
+
+      // Ajustar momento lineal del centro de masas a cero exactamente para evitar deriva del sistema
+      let px = 0, py = 0, totalMass = 0;
+      bodies.forEach(b => {
+        px += b.massSolar * b.vx;
+        py += b.massSolar * b.vy;
+        totalMass += b.massSolar;
+      });
+      bodies.forEach(b => {
+        b.vx -= px / totalMass;
+        b.vy -= py / totalMass;
+      });
+
+      // Calcular aceleraciones iniciales y energía total inicial E0
+      computeAccelerations();
+      state.initialEnergy = computeTotalEnergy();
+      state.energyDrift = 0;
+      updateTelemetry();
+    }
+
+    /**
+     * Calcula las aceleraciones gravitacionales mutuas N-Cuerpos (O(N^2), N=15)
+     */
+    function computeAccelerations() {
+      const n = bodies.length;
+      for (let i = 0; i < n; i++) {
+        bodies[i].ax = 0;
+        bodies[i].ay = 0;
+      }
+
+      // Suavizado mínimo para evitar singularidades numéricas en aproximaciones extremas
+      const softeningSq = 1e-9;
+
+      for (let i = 0; i < n; i++) {
+        const bi = bodies[i];
+        for (let j = i + 1; j < n; j++) {
+          const bj = bodies[j];
+          const dx = bj.x - bi.x;
+          const dy = bj.y - bi.y;
+          const distSq = dx * dx + dy * dy + softeningSq;
+          const dist = Math.sqrt(distSq);
+          const invDist3 = G / (distSq * dist);
+
+          const fx = dx * invDist3;
+          const fy = dy * invDist3;
+
+          bi.ax += fx * bj.massSolar;
+          bi.ay += fy * bj.massSolar;
+          bj.ax -= fx * bi.massSolar;
+          bj.ay -= fy * bi.massSolar;
+        }
+      }
+    }
+
+    /**
+     * Calcula la energía mecánica total del sistema (Cinética + Potencial)
+     * para monitorear la precisión del integrador simpléctico Velocity Verlet.
+     */
+    function computeTotalEnergy() {
+      let kinetic = 0;
+      let potential = 0;
+      const n = bodies.length;
+
+      for (let i = 0; i < n; i++) {
+        const bi = bodies[i];
+        const vSq = bi.vx * bi.vx + bi.vy * bi.vy;
+        kinetic += 0.5 * bi.massSolar * vSq;
+
+        for (let j = i + 1; j < n; j++) {
+          const bj = bodies[j];
+          const dx = bj.x - bi.x;
+          const dy = bj.y - bi.y;
+          const r = Math.sqrt(dx * dx + dy * dy);
+          potential -= (G * bi.massSolar * bj.massSolar) / r;
+        }
+      }
+      return kinetic + potential;
+    }
+
+    /**
+     * Paso de integración simpléctico Velocity Verlet (Leapfrog)
+     */
+    function stepVerlet(dt) {
+      const n = bodies.length;
+      const halfDt = 0.5 * dt;
+
+      // 1. Medio paso de velocidad y paso completo de posición
+      for (let i = 0; i < n; i++) {
+        const b = bodies[i];
+        b.vx += b.ax * halfDt;
+        b.vy += b.ay * halfDt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+      }
+
+      // 2. Recalcular aceleraciones en las nuevas posiciones
+      computeAccelerations();
+
+      // 3. Segundo medio paso de velocidad
+      for (let i = 0; i < n; i++) {
+        const b = bodies[i];
+        b.vx += b.ax * halfDt;
+        b.vy += b.ay * halfDt;
+      }
+
+      state.timeYears += dt;
+    }
+
+    /**
+     * Actualiza la irradiancia estelar combinada (ley del inverso del cuadrado)
+     * y la temperatura de equilibrio radiativo en cada planeta.
+     */
+    function updateTelemetry() {
+      const starA = bodies[0]; // Enkidu (1.00 L_sun)
+      const starB = bodies[1]; // Gilgamesh (0.33 L_sun)
+      const mTotalStars = starA.massSolar + starB.massSolar;
+
+      bodies.forEach(b => {
+        if (b.type === 'planet') {
+          const dxA = b.x - starA.x;
+          const dyA = b.y - starA.y;
+          const distASq = dxA * dxA + dyA * dyA;
+
+          const dxB = b.x - starB.x;
+          const dyB = b.y - starB.y;
+          const distBSq = dxB * dxB + dyB * dyB;
+
+          // Flujo recibido en constantes solares terrestres (S_earth = 1361 W/m^2)
+          const fluxA = starA.luminosity / distASq;
+          const fluxB = starB.luminosity / distBSq;
+          const totalFlux = fluxA + fluxB;
+
+          b.fluxEnkidu = fluxA;
+          b.fluxGilgamesh = fluxB;
+          b.fluxSolar = totalFlux;
+
+          // Temperatura de equilibrio planetario: T_eq = 278.5 * ((1 - Albedo) * S_total)^0.25 + invernadero
+          const albedo = b.albedo ?? 0.3;
+          const baseTeq = 278.5 * Math.pow((1 - albedo) * totalFlux, 0.25);
+          const teq = baseTeq + (b.greenhouseBoost || 0);
+
+          b.tempK = teq;
+          b.tempC = teq - 273.15;
+
+          if (teq < b.minTempRecent) b.minTempRecent = teq;
+          if (teq > b.maxTempRecent) b.maxTempRecent = teq;
+        }
+      });
+
+      // Actualizar HUD superior
+      document.getElementById('hudYears').textContent = state.timeYears.toLocaleString('es-ES', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      document.getElementById('hudDays').textContent = (state.timeYears * DAYS_PER_YEAR).toLocaleString('es-ES', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+      });
+
+      const currentEnergy = computeTotalEnergy();
+      state.energyDrift = Math.abs((currentEnergy - state.initialEnergy) / state.initialEnergy);
+      document.getElementById('hudEnergyDrift').textContent = state.energyDrift.toExponential(2);
+
+      // Actualizar Inspector del cuerpo seleccionado
+      updateInspectorTelemetry(mTotalStars);
+    }
+
+    /**
+     * Actualiza los valores numéricos en vivo del Panel Inspector Derecho
+     */
+    function updateInspectorTelemetry(mTotalStars) {
+      const b = bodies.find(item => item.id === state.selectedBodyId);
+      if (!b) return;
+
+      const rBary = Math.sqrt(b.x * b.x + b.y * b.y);
+      const vAUYr = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      const vKmS = vAUYr * AU_PER_YR_TO_KMS;
+      const specEnergy = 0.5 * vAUYr * vAUYr - (G * mTotalStars) / Math.max(rBary, 0.001);
+
+      document.getElementById('telDist').textContent = `${rBary.toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} UA`;
+      document.getElementById('telVel').textContent = `${vKmS.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km/s`;
+      document.getElementById('telEnergy').textContent = `${specEnergy.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} UA²/yr²`;
+
+      const rowFlux = document.getElementById('rowFlux');
+      const rowTemp = document.getElementById('rowTemp');
+      const rowTrojan = document.getElementById('rowTrojan');
+      const fluxBox = document.getElementById('fluxHistoryBox');
+
+      if (b.type === 'planet') {
+        rowFlux.classList.remove('hidden');
+        rowTemp.classList.remove('hidden');
+        fluxBox.classList.remove('hidden');
+
+        document.getElementById('telFlux').textContent =
+          `${b.fluxSolar.toFixed(3)} S⊕ (${b.fluxEnkidu.toFixed(2)} + ${b.fluxGilgamesh.toFixed(2)})`;
+        document.getElementById('telTemp').textContent =
+          `${Math.round(b.tempK)} K (${b.tempC >= 0 ? '+' : ''}${Math.round(b.tempC)} °C)`;
+
+        // Registrar historial térmico para mini-gráfico
+        state.fluxHistory.push(b.tempK);
+        if (state.fluxHistory.length > 90) state.fluxHistory.shift();
+
+        const minT = Math.min(...state.fluxHistory);
+        const maxT = Math.max(...state.fluxHistory);
+        const deltaT = (maxT - minT) * 0.5;
+        document.getElementById('telTempDelta').textContent = `ΔT: ±${deltaT.toFixed(2)} K`;
+        drawFluxMiniChart();
+      } else {
+        rowFlux.classList.add('hidden');
+        rowTemp.classList.add('hidden');
+        fluxBox.classList.add('hidden');
+      }
+
+      // Mostrar ángulo de fase troyano Δθ si es Planeta 1 o Planeta 2
+      if (b.id === 'p2' || b.id === 'p1') {
+        const p1 = bodies.find(item => item.id === 'p1');
+        const p2 = bodies.find(item => item.id === 'p2');
+        if (p1 && p2) {
+          let ang1 = Math.atan2(p1.y, p1.x);
+          let ang2 = Math.atan2(p2.y, p2.x);
+          let diffDeg = ((ang2 - ang1) * 180) / Math.PI;
+          while (diffDeg > 180) diffDeg -= 360;
+          while (diffDeg < -180) diffDeg += 360;
+
+          rowTrojan.classList.remove('hidden');
+          document.getElementById('telTrojanAngle').textContent = `${diffDeg >= 0 ? '+' : ''}${diffDeg.toFixed(2)}°`;
+        }
+      } else {
+        rowTrojan.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Dibuja la curva en tiempo real de oscilación térmica causada por los dos soles
+     */
+    function drawFluxMiniChart() {
+      const w = fluxMiniCanvas.width = fluxMiniCanvas.clientWidth * (window.devicePixelRatio || 1);
+      const h = fluxMiniCanvas.height = fluxMiniCanvas.clientHeight * (window.devicePixelRatio || 1);
+      fluxCtx.clearRect(0, 0, w, h);
+
+      const data = state.fluxHistory;
+      if (data.length < 2) return;
+
+      const minVal = Math.min(...data);
+      const maxVal = Math.max(...data);
+      const span = Math.max(maxVal - minVal, 0.05);
+
+      fluxCtx.beginPath();
+      fluxCtx.strokeStyle = '#fbbf24';
+      fluxCtx.lineWidth = 1.8 * (window.devicePixelRatio || 1);
+
+      data.forEach((val, idx) => {
+        const x = (idx / (data.length - 1)) * w;
+        const norm = (val - minVal) / span;
+        const y = h - (0.15 * h + norm * 0.7 * h);
+        if (idx === 0) fluxCtx.moveTo(x, y);
+        else fluxCtx.lineTo(x, y);
+      });
+      fluxCtx.stroke();
+    }
+
+    /**
+     * ============================================================================
+     * PROYECCIÓN ESPACIAL (LINEAL VS LOGARÍTMICA) Y CÁMARA
+     * ============================================================================
+     * En escala logarítmica mapeamos el radio r (UA) mediante:
+     *   R_proj = K * ln(1 + r / r0)
+     * Esto permite visualizar con claridad el par binario (0,14 UA), el Bloque 1
+     * (0,46-0,82 UA), la Zona Habitable (1,22-2,10 UA), los Gigantes (5,4-36,5 UA)
+     * y el Cinturón Criogénico Exterior (42-56 UA) en una misma pantalla.
+     */
+    function projectAUtoWorldUnits(xAU, yAU) {
+      const r = Math.sqrt(xAU * xAU + yAU * yAU);
+      if (r < 1e-9) return { wx: 0, wy: 0 };
+
+      if (state.scaleMode === 'linear') {
+        // 1 UA = 80 unidades base
+        const scale = 80;
+        return { wx: xAU * scale, wy: yAU * scale };
+      } else {
+        // Escala logarítmica suave y continua en el origen
+        const r0 = 0.22;
+        const k = 78;
+        const rProj = k * Math.log(1 + r / r0);
+        const factor = rProj / r;
+        return { wx: xAU * factor, wy: yAU * factor };
+      }
+    }
+
+    function projectRadiusToWorldUnits(rAU) {
+      if (state.scaleMode === 'linear') {
+        return rAU * 80;
+      } else {
+        const r0 = 0.22;
+        const k = 78;
+        return k * Math.log(1 + rAU / r0);
+      }
+    }
+
+    function worldToScreen(wx, wy) {
+      const cx = canvas.width * 0.5;
+      const cy = canvas.height * 0.5;
+      return {
+        sx: cx + (wx - state.camera.x) * state.camera.zoom,
+        sy: cy + (wy - state.camera.y) * state.camera.zoom
+      };
+    }
+
+    function screenToWorld(sx, sy) {
+      const cx = canvas.width * 0.5;
+      const cy = canvas.height * 0.5;
+      return {
+        wx: (sx - cx) / state.camera.zoom + state.camera.x,
+        wy: (sy - cy) / state.camera.zoom + state.camera.y
+      };
+    }
+
+    /**
+     * Genera el campo estelar de fondo con paralaje sutil
+     */
+    function initBackgroundStars() {
+      backgroundStars = [];
+      for (let i = 0; i < 360; i++) {
+        backgroundStars.push({
+          x: Math.random(),
+          y: Math.random(),
+          size: Math.random() * 1.6 + 0.3,
+          alpha: Math.random() * 0.65 + 0.15,
+          tint: Math.random() > 0.8 ? '#bae6fd' : (Math.random() > 0.85 ? '#fef08a' : '#ffffff')
+        });
+      }
+    }
+
+    /**
+     * ============================================================================
+     * RENDERIZADO ASTROFÍSICO EN CANVAS 2D
+     * ============================================================================
+     */
+    function render() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // Interpolación suave de cámara
+      if (state.trackSelected) {
+        const tracked = bodies.find(b => b.id === state.selectedBodyId);
+        if (tracked) {
+          const { wx, wy } = projectAUtoWorldUnits(tracked.x, tracked.y);
+          state.camera.targetX = wx;
+          state.camera.targetY = wy;
+        }
+      }
+      state.camera.x += (state.camera.targetX - state.camera.x) * 0.14;
+      state.camera.y += (state.camera.targetY - state.camera.y) * 0.14;
+      state.camera.zoom += (state.camera.targetZoom - state.camera.zoom) * 0.14;
+
+      // 1. Fondo del espacio profundo
+      ctx.fillStyle = '#04060b';
+      ctx.fillRect(0, 0, w, h);
+
+      // Nebulosa ambiental tenue alrededor del baricentro
+      const baryScreen = worldToScreen(0, 0);
+      const nebGrad = ctx.createRadialGradient(
+        baryScreen.sx, baryScreen.sy, 10,
+        baryScreen.sx, baryScreen.sy, Math.max(w, h) * 0.65
+      );
+      nebGrad.addColorStop(0, 'rgba(30, 41, 75, 0.24)');
+      nebGrad.addColorStop(0.5, 'rgba(11, 18, 34, 0.12)');
+      nebGrad.addColorStop(1, 'rgba(4, 6, 11, 0)');
+      ctx.fillStyle = nebGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. Campo estelar de fondo
+      backgroundStars.forEach(s => {
+        const px = ((s.x * w - state.camera.x * 0.04) % w + w) % w;
+        const py = ((s.y * h - state.camera.y * 0.04) % h + h) % h;
+        ctx.fillStyle = s.tint;
+        ctx.globalAlpha = s.alpha;
+        ctx.beginPath();
+        ctx.arc(px, py, s.size * dpr * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 3. Banda de Zona Habitable (Bloque 2: ~1.10 UA a 2.28 UA para 1.33 L_sun)
+      if (state.layers.habitable) {
+        const rInner = projectRadiusToWorldUnits(1.10) * state.camera.zoom;
+        const rOuter = projectRadiusToWorldUnits(2.28) * state.camera.zoom;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(baryScreen.sx, baryScreen.sy, rOuter, 0, Math.PI * 2);
+        ctx.arc(baryScreen.sx, baryScreen.sy, rInner, 0, Math.PI * 2, true);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.075)';
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.22)';
+        ctx.lineWidth = 1 * dpr;
+        ctx.setLineDash([4 * dpr, 4 * dpr]);
+        ctx.beginPath();
+        ctx.arc(baryScreen.sx, baryScreen.sy, rInner, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(baryScreen.sx, baryScreen.sy, rOuter, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Línea de Hielo (Frontera 2: ~3.15 UA para 1.33 L_sun)
+      if (state.layers.frostLine) {
+        const rFrost = projectRadiusToWorldUnits(3.15) * state.camera.zoom;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.setLineDash([6 * dpr, 6 * dpr]);
+        ctx.beginPath();
+        ctx.arc(baryScreen.sx, baryScreen.sy, rFrost, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (state.layers.labels && rFrost > 45 * dpr) {
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+          ctx.font = `${10 * dpr}px "JetBrains Mono", monospace`;
+          ctx.fillText('LÍNEA DE HIELO (~3,15 UA)', baryScreen.sx + rFrost * 0.707 + 6, baryScreen.sy - rFrost * 0.707);
+        }
+        ctx.restore();
+      }
+
+      // 5. Los 3 Cinturones de Asteroides (Frontera 1, Frontera 2, Frontera 3 + Límite 51 UA)
+      if (state.layers.belts) {
+        ASTEROID_BELTS.forEach(belt => {
+          belt.particles.forEach(p => {
+            const xAU = p.r * Math.cos(p.angle);
+            const yAU = p.r * Math.sin(p.angle);
+            const { wx, wy } = projectAUtoWorldUnits(xAU, yAU);
+            const { sx, sy } = worldToScreen(wx, wy);
+
+            // Frustum culling para máximo rendimiento
+            if (sx < -10 || sx > w + 10 || sy < -10 || sy > h + 10) return;
+
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.alpha;
+            const rad = Math.max(0.8, p.size * dpr * 0.55);
+            ctx.fillRect(sx - rad * 0.5, sy - rad * 0.5, rad, rad);
+          });
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      // 6. Órbitas de referencia teóricas
+      if (state.layers.orbits) {
+        bodies.forEach(b => {
+          if (b.id === 'p2') return; // Comparte órbita con P1
+          const rProj = projectRadiusToWorldUnits(b.orbitAU) * state.camera.zoom;
+          if (rProj < 2) return;
+
+          ctx.beginPath();
+          ctx.arc(baryScreen.sx, baryScreen.sy, rProj, 0, Math.PI * 2);
+          if (b.type === 'star') {
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.18)';
+            ctx.lineWidth = 1 * dpr;
+          } else if (b.id === state.selectedBodyId) {
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+            ctx.lineWidth = 1.5 * dpr;
+          } else {
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+            ctx.lineWidth = 1 * dpr;
+          }
+          ctx.stroke();
+        });
+      }
+
+      // 7. Puntos de Lagrange L4 (+60°) y L5 (-60°) del Planeta 1
+      if (state.layers.lagrange) {
+        const p1 = bodies.find(b => b.id === 'p1');
+        if (p1) {
+          const ang1 = Math.atan2(p1.y, p1.x);
+          const r1 = Math.sqrt(p1.x * p1.x + p1.y * p1.y);
+          [Math.PI / 3, -Math.PI / 3].forEach((offset, idx) => {
+            const lxAU = r1 * Math.cos(ang1 + offset);
+            const lyAU = r1 * Math.sin(ang1 + offset);
+            const { wx, wy } = projectAUtoWorldUnits(lxAU, lyAU);
+            const { sx, sy } = worldToScreen(wx, wy);
+
+            ctx.save();
+            ctx.strokeStyle = idx === 0 ? 'rgba(251, 191, 36, 0.7)' : 'rgba(148, 163, 184, 0.45)';
+            ctx.lineWidth = 1.2 * dpr;
+            const s = 6 * dpr;
+            ctx.beginPath();
+            ctx.moveTo(sx - s, sy); ctx.lineTo(sx + s, sy);
+            ctx.moveTo(sx, sy - s); ctx.lineTo(sx, sy + s);
+            ctx.stroke();
+
+            if (state.layers.labels) {
+              ctx.fillStyle = idx === 0 ? '#fde047' : '#94a3b8';
+              ctx.font = `${9.5 * dpr}px "JetBrains Mono", monospace`;
+              ctx.fillText(idx === 0 ? 'L4 (+60°)' : 'L5 (-60°)', sx + 8 * dpr, sy - 6 * dpr);
+            }
+            ctx.restore();
+          });
+        }
+      }
+
+      // 8. Estelas de trayectoria dinámicas (N-cuerpos)
+      if (state.layers.trails) {
+        bodies.forEach(b => {
+          if (b.trail.length < 2) return;
+          ctx.beginPath();
+          for (let i = 0; i < b.trail.length; i++) {
+            const pt = b.trail[i];
+            const { wx, wy } = projectAUtoWorldUnits(pt.x, pt.y);
+            const { sx, sy } = worldToScreen(wx, wy);
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = b.id === state.selectedBodyId ? 0.65 : 0.28;
+          ctx.lineWidth = (b.id === state.selectedBodyId ? 2 : 1.2) * dpr;
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      // Marcador de Baricentro del Sistema (0,0)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+      ctx.lineWidth = 1 * dpr;
+      const bMark = 4 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(baryScreen.sx - bMark, baryScreen.sy - bMark);
+      ctx.lineTo(baryScreen.sx + bMark, baryScreen.sy + bMark);
+      ctx.moveTo(baryScreen.sx + bMark, baryScreen.sy - bMark);
+      ctx.lineTo(baryScreen.sx - bMark, baryScreen.sy + bMark);
+      ctx.stroke();
+      ctx.restore();
+
+      // 9. Renderizado de Estrellas y Planetas
+      bodies.forEach(b => {
+        const { wx, wy } = projectAUtoWorldUnits(b.x, b.y);
+        const { sx, sy } = worldToScreen(wx, wy);
+        b._screenX = sx;
+        b._screenY = sy;
+
+        const zoomScale = Math.min(Math.max(Math.pow(state.camera.zoom, 0.35), 0.75), 2.3);
+        const rad = b.visualRadius * dpr * zoomScale;
+        b._screenRad = Math.max(rad, 8 * dpr);
+
+        ctx.save();
+
+        if (b.type === 'star') {
+          // Corona solar brillante
+          const coronaRad = rad * 3.4;
+          const grad = ctx.createRadialGradient(sx, sy, rad * 0.2, sx, sy, coronaRad);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.28, b.color);
+          grad.addColorStop(0.65, b.glowColor);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(sx, sy, coronaRad, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Disco estelar
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Anillos del Planeta 9 (Gigante Anillado)
+          if (b.hasRings) {
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(-0.38);
+            ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
+            ctx.lineWidth = 2.6 * dpr * zoomScale;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rad * 2.35, rad * 0.72, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(217, 119, 6, 0.35)';
+            ctx.lineWidth = 1.4 * dpr * zoomScale;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rad * 1.85, rad * 0.56, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Lunas principales orbitando visualmente (Gigantes del Bloque 3)
+          if (b.moons && state.camera.zoom > 0.35) {
+            b.moons.forEach((m, idx) => {
+              const mAng = state.timeYears * m.speed + idx * 1.7;
+              const mDist = m.dist * dpr * zoomScale * 0.75;
+              const mx = sx + Math.cos(mAng) * mDist;
+              const my = sy + Math.sin(mAng) * mDist;
+
+              ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+              ctx.lineWidth = 0.7 * dpr;
+              ctx.beginPath();
+              ctx.arc(sx, sy, mDist, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.fillStyle = m.color;
+              ctx.beginPath();
+              ctx.arc(mx, my, m.size * dpr * 0.85, 0, Math.PI * 2);
+              ctx.fill();
+            });
+          }
+
+          // Sombra de fase iluminada hacia el baricentro (0,0)
+          const angToStars = Math.atan2(-b.y, -b.x);
+          const litX = sx + Math.cos(angToStars) * rad * 0.35;
+          const litY = sy + Math.sin(angToStars) * rad * 0.35;
+
+          const pGrad = ctx.createRadialGradient(litX, litY, rad * 0.1, sx, sy, rad);
+          pGrad.addColorStop(0, b.color);
+          pGrad.addColorStop(0.75, b.secondaryColor || b.color);
+          pGrad.addColorStop(1, '#090d16');
+
+          ctx.fillStyle = pGrad;
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Brillo volcánico especial para el Planeta 1 (Súper-Mercurio volcánico)
+          if (b.subtype === 'lava') {
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1 * dpr;
+            ctx.beginPath();
+            ctx.arc(sx, sy, rad * 0.65, 0.2, 1.8);
+            ctx.stroke();
+          }
+        }
+
+        // Anillo de selección activa
+        if (b.id === state.selectedBodyId) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.6 * dpr;
+          ctx.setLineDash([3 * dpr, 3 * dpr]);
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad + 6 * dpr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Etiqueta de texto del cuerpo
+        if (state.layers.labels) {
+          // Evitar solapamiento de etiquetas en zoom muy lejano para planetas interiores
+          const showLabel =
+            b.id === state.selectedBodyId ||
+            b.type === 'star' ||
+            state.scaleMode === 'log' ||
+            (b.orbitAU * 80 * state.camera.zoom > 26);
+
+          if (showLabel) {
+            ctx.font = `${(b.id === state.selectedBodyId ? 11.5 : 10.5) * dpr}px "Inter", sans-serif`;
+            ctx.fillStyle = b.id === state.selectedBodyId ? '#38bdf8' : '#e2e8f0';
+            const labelYOffset = b.id === 'gilgamesh' ? rad + 13 * dpr : -rad - 6 * dpr;
+            ctx.fillText(b.shortName, sx + rad + 5 * dpr, sy + labelYOffset * 0.35);
+          }
+        }
+
+        ctx.restore();
+      });
+    }
+
+    /**
+     * ============================================================================
+     * BUCLE PRINCIPAL DE ANIMACIÓN Y SUB-PASOS ADAPTATIVOS
+     * ============================================================================
+     */
+    let lastFrameTime = performance.now();
+    let trailFrameCounter = 0;
+
+    function mainLoop(now) {
+      const dtReal = Math.min((now - lastFrameTime) / 1000, 0.05); // Limitar dt si pestaña estuvo inactiva
+      lastFrameTime = now;
+
+      if (!state.paused) {
+        const totalSimDt = state.simSpeedYearsPerSec * dtReal;
+
+        // Paso máximo de integración: 0.00035 años (~3 horas) para mantener
+        // la órbita binaria de 14,5 días con precisión sub-milimétrica
+        const maxSubStep = 0.00035;
+        const steps = Math.min(Math.max(Math.ceil(totalSimDt / maxSubStep), 1), 1600);
+        const subDt = totalSimDt / steps;
+
+        for (let s = 0; s < steps; s++) {
+          stepVerlet(subDt);
+        }
+
+        // Avanzar partículas de los 3 cinturones de asteroides
+        ASTEROID_BELTS.forEach(belt => {
+          belt.particles.forEach(p => {
+            p.angle += p.omega * totalSimDt;
+          });
+        });
+
+        // Guardar puntos de estela periódicamente
+        trailFrameCounter++;
+        if (trailFrameCounter % 2 === 0) {
+          bodies.forEach(b => {
+            const maxTrail = b.type === 'star' ? 90 : 140;
+            const last = b.trail[b.trail.length - 1];
+            if (!last || Math.hypot(b.x - last.x, b.y - last.y) > 0.003) {
+              b.trail.push({ x: b.x, y: b.y });
+              if (b.trail.length > maxTrail) b.trail.shift();
+            }
+          });
+        }
+
+        updateTelemetry();
+      }
+
+      render();
+      requestAnimationFrame(mainLoop);
+    }
+
+    /**
+     * ============================================================================
+     * INTERFAZ DE USUARIO, CATÁLOGO, INSPECTOR Y CONTROLES INTERACTIVOS
+     * ============================================================================
+     */
+    function buildCatalogUI() {
+      const container = document.getElementById('viewBodies');
+      container.innerHTML = '';
+
+      // Agrupar cuerpos por bloque + insertar tarjetas informativas de las 3 Fronteras
+      const structure = [
+        { header: 'Centro — Par Binario (0,14 UA)', items: ['enkidu', 'gilgamesh'] },
+        { header: 'Bloque 1 — Región Interior', items: ['p1', 'p2', 'p3', 'p4'] },
+        {
+          frontier: {
+            title: 'Frontera 1: Cinturón Interno',
+            detail: '0,96 – 1,06 UA · Silicatos y metales',
+            focusAU: 1.01
+          }
+        },
+        { header: 'Bloque 2 — Zona Habitable', items: ['p5', 'p6', 'p7'] },
+        {
+          frontier: {
+            title: 'Frontera 2: Cinturón Principal',
+            detail: '2,75 – 3,70 UA · Masivo · Línea de hielo',
+            focusAU: 3.20
+          }
+        },
+        { header: 'Bloque 3 — Gigantes y Superplanetas', items: ['p8', 'p9', 'p10', 'p11', 'p12'] },
+        {
+          frontier: {
+            title: 'Frontera 3 y Exterior: Cinturón Criogénico',
+            detail: '42,0 – 56,0 UA (pico en 51 UA) · Hielos CH₄, N₂, H₂O',
+            focusAU: 49.0
+          }
+        },
+        { header: 'Bloque 4 — Planetoide Exterior', items: ['p13'] }
+      ];
+
+      structure.forEach(group => {
+        if (group.frontier) {
+          const fDiv = document.createElement('div');
+          fDiv.className = 'p-2 rounded-lg bg-cyan-950/30 border border-cyan-500/20 text-[11px] flex items-center justify-between cursor-pointer hover:border-cyan-400/50 transition-colors';
+          fDiv.innerHTML = `
+            <div>
+              <div class="font-semibold text-cyan-300">✦ ${group.frontier.title}</div>
+              <div class="text-[10px] text-slate-400 font-mono">${group.frontier.detail}</div>
+            </div>
+          `;
+          fDiv.addEventListener('click', () => {
+            state.trackSelected = false;
+            updateTrackButton();
+            focusOnRadiusAU(group.frontier.focusAU * 1.25);
+          });
+          container.appendChild(fDiv);
+          return;
+        }
+
+        const section = document.createElement('div');
+        section.className = 'space-y-1';
+        const h = document.createElement('div');
+        h.className = 'text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1 pt-1';
+        h.textContent = group.header;
+        section.appendChild(h);
+
+        group.items.forEach(id => {
+          const def = SYSTEM_CATALOG.find(c => c.id === id);
+          if (!def) return;
+
+          const btn = document.createElement('button');
+          btn.dataset.bodyId = def.id;
+          btn.className = 'catalog-item w-full text-left px-2.5 py-1.5 rounded-lg bg-space-900/70 hover:bg-space-800 border border-slate-800/90 flex items-center justify-between transition-all';
+          btn.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${def.color}; box-shadow: 0 0 6px ${def.color}"></span>
+              <span class="truncate font-medium text-slate-200">${def.name}</span>
+            </div>
+            <span class="font-mono text-[10px] text-slate-400 shrink-0 ml-1">${def.orbitAU} UA</span>
+          `;
+          btn.addEventListener('click', () => {
+            selectBody(def.id, true);
+          });
+          section.appendChild(btn);
+        });
+
+        container.appendChild(section);
+      });
+    }
+
+    function selectBody(bodyId, centerCamera = false) {
+      const def = SYSTEM_CATALOG.find(c => c.id === bodyId);
+      const body = bodies.find(b => b.id === bodyId);
+      if (!def || !body) return;
+
+      state.selectedBodyId = bodyId;
+      state.fluxHistory = [];
+
+      // Resaltar en lista lateral
+      document.querySelectorAll('.catalog-item').forEach(el => {
+        if (el.dataset.bodyId === bodyId) {
+          el.classList.add('border-cyan-400/60', 'bg-cyan-500/15');
+        } else {
+          el.classList.remove('border-cyan-400/60', 'bg-cyan-500/15');
+        }
+      });
+
+      // Poblar ficha técnica del Inspector Derecho
+      document.getElementById('inspColorDot').style.backgroundColor = def.color;
+      document.getElementById('inspColorDot').style.boxShadow = `0 0 10px ${def.color}`;
+      document.getElementById('inspRegionBadge').textContent = def.blockShort;
+      document.getElementById('inspName').textContent = def.name;
+      document.getElementById('inspSubtitle').textContent = def.subtitle;
+      document.getElementById('inspDesc').textContent = def.description;
+      document.getElementById('inspOrbitRef').textContent = def.orbitText;
+      document.getElementById('inspPeriodRef').textContent = def.periodText;
+      document.getElementById('inspRadiusRef').textContent = def.radiusText;
+      document.getElementById('inspMassRef').textContent =
+        def.id === 'enkidu' ? `${state.starMassA.toFixed(2).replace('.', ',')} M☉` :
+        def.id === 'gilgamesh' ? `${state.starMassB.toFixed(2).replace('.', ',')} M☉` : def.massText;
+
+      // Abrir inspector si estaba minimizado
+      document.getElementById('rightInspector').classList.remove('hidden');
+      document.getElementById('btnOpenInspector').classList.add('hidden');
+
+      if (centerCamera) {
+        state.trackSelected = true;
+        updateTrackButton();
+        const { wx, wy } = projectAUtoWorldUnits(body.x, body.y);
+        state.camera.targetX = wx;
+        state.camera.targetY = wy;
+        if (body.type === 'star') {
+          state.camera.targetZoom = state.scaleMode === 'log' ? 3.8 : 16.0;
+        } else if (body.orbitAU < 1.0) {
+          state.camera.targetZoom = state.scaleMode === 'log' ? 2.4 : 4.5;
+        } else if (body.orbitAU < 3.0) {
+          state.camera.targetZoom = state.scaleMode === 'log' ? 1.8 : 2.2;
+        }
+      }
+
+      updateTelemetry();
+    }
+
+    function updateTrackButton() {
+      const btn = document.getElementById('btnTrackSelected');
+      if (state.trackSelected) {
+        btn.textContent = 'Siguiendo';
+        btn.classList.add('bg-cyan-500/30', 'text-cyan-100', 'border-cyan-400');
+      } else {
+        btn.textContent = 'Seguir';
+        btn.classList.remove('bg-cyan-500/30', 'text-cyan-100', 'border-cyan-400');
+      }
+    }
+
+    /**
+     * Ajusta el zoom de cámara para encuadrar un radio dado en UA
+     */
+    function focusOnRadiusAU(maxRadiusAU) {
+      state.trackSelected = false;
+      updateTrackButton();
+      state.camera.targetX = 0;
+      state.camera.targetY = 0;
+
+      const minScreenDim = Math.min(canvas.width, canvas.height);
+      const targetScreenRadius = minScreenDim * 0.43;
+      const worldRadius = projectRadiusToWorldUnits(maxRadiusAU);
+      state.camera.targetZoom = Math.max(0.05, Math.min(40, targetScreenRadius / Math.max(worldRadius, 1)));
+    }
+
+    /**
+     * Actualiza la velocidad de simulación desde el slider no-lineal (0..100)
+     */
+    function setSpeedFromSlider(val) {
+      // Mapeo logarítmico desde 0.5 días/s hasta 60 años/s
+      const minDaysPerSec = 0.5;
+      const maxDaysPerSec = 60 * DAYS_PER_YEAR;
+      const ratio = val / 100;
+      const daysPerSec = minDaysPerSec * Math.pow(maxDaysPerSec / minDaysPerSec, ratio);
+      state.simSpeedYearsPerSec = daysPerSec / DAYS_PER_YEAR;
+
+      const lbl = document.getElementById('speedLabel');
+      if (daysPerSec < 120) {
+        lbl.textContent = `${daysPerSec.toFixed(1).replace('.', ',')} días/s`;
+      } else {
+        const yrsPerSec = daysPerSec / DAYS_PER_YEAR;
+        lbl.textContent = `${yrsPerSec.toFixed(2).replace('.', ',')} años/s`;
+      }
+    }
+
+    /**
+     * Redimensionamiento responsivo del Canvas
+     */
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+    }
+
+    /**
+     * Configuración de eventos de ratón, táctiles y botones HUD
+     */
+    function setupEvents() {
+      window.addEventListener('resize', resizeCanvas);
+
+      // Zoom con rueda del ratón
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        state.camera.targetZoom = Math.max(0.04, Math.min(60, state.camera.targetZoom * zoomFactor));
+      }, { passive: false });
+
+      // Arrastrar cámara (Ratón y Touch) + Selección de cuerpos al hacer clic
+      let isDragging = false;
+      let dragMoved = false;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+      let initialPinchDist = null;
+      let initialPinchZoom = 1;
+
+      canvas.addEventListener('mousedown', e => {
+        isDragging = true;
+        dragMoved = false;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (!isDragging) return;
+        const dpr = window.devicePixelRatio || 1;
+        const dx = (e.clientX - lastPointerX) * dpr;
+        const dy = (e.clientY - lastPointerY) * dpr;
+        if (Math.hypot(dx, dy) > 3) {
+          dragMoved = true;
+          state.trackSelected = false;
+          updateTrackButton();
+        }
+        state.camera.x -= dx / state.camera.zoom;
+        state.camera.y -= dy / state.camera.zoom;
+        state.camera.targetX = state.camera.x;
+        state.camera.targetY = state.camera.y;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+
+      window.addEventListener('mouseup', e => {
+        if (isDragging && !dragMoved) {
+          handleCanvasClick(e.clientX, e.clientY);
+        }
+        isDragging = false;
+      });
+
+      // Soporte Táctil (Pan + Pinch Zoom + Tap)
+      canvas.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          dragMoved = false;
+          lastPointerX = e.touches[0].clientX;
+          lastPointerY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          initialPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          initialPinchZoom = state.camera.targetZoom;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        const dpr = window.devicePixelRatio || 1;
+        if (e.touches.length === 1 && isDragging) {
+          const dx = (e.touches[0].clientX - lastPointerX) * dpr;
+          const dy = (e.touches[0].clientY - lastPointerY) * dpr;
+          if (Math.hypot(dx, dy) > 4) {
+            dragMoved = true;
+            state.trackSelected = false;
+            updateTrackButton();
+          }
+          state.camera.x -= dx / state.camera.zoom;
+          state.camera.y -= dy / state.camera.zoom;
+          state.camera.targetX = state.camera.x;
+          state.camera.targetY = state.camera.y;
+          lastPointerX = e.touches[0].clientX;
+          lastPointerY = e.touches[0].clientY;
+        } else if (e.touches.length === 2 && initialPinchDist) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const scale = dist / initialPinchDist;
+          state.camera.targetZoom = Math.max(0.04, Math.min(60, initialPinchZoom * scale));
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', e => {
+        if (isDragging && !dragMoved && e.changedTouches.length === 1) {
+          handleCanvasClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+        isDragging = false;
+        initialPinchDist = null;
+      });
+
+      function handleCanvasClick(clientX, clientY) {
+        const dpr = window.devicePixelRatio || 1;
+        const sx = clientX * dpr;
+        const sy = clientY * dpr;
+
+        let closest = null;
+        let minDist = 24 * dpr;
+        bodies.forEach(b => {
+          const d = Math.hypot(sx - (b._screenX || -999), sy - (b._screenY || -999));
+          if (d < Math.max(minDist, (b._screenRad || 10) + 8 * dpr)) {
+            minDist = d;
+            closest = b;
+          }
+        });
+
+        if (closest) {
+          selectBody(closest.id, false);
+        }
+      }
+
+      // Botones de escala Logarítmica vs Lineal
+      const btnLog = document.getElementById('btnScaleLog');
+      const btnLin = document.getElementById('btnScaleLinear');
+      btnLog.addEventListener('click', () => {
+        state.scaleMode = 'log';
+        btnLog.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-cyan-500/25 text-cyan-200 border border-cyan-400/40';
+        btnLin.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all';
+        focusOnRadiusAU(56);
+      });
+      btnLin.addEventListener('click', () => {
+        state.scaleMode = 'linear';
+        btnLin.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-cyan-500/25 text-cyan-200 border border-cyan-400/40';
+        btnLog.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all';
+        focusOnRadiusAU(3.5);
+      });
+
+      // Play / Pause
+      document.getElementById('btnPlayPause').addEventListener('click', () => {
+        state.paused = !state.paused;
+        document.getElementById('playIcon').textContent = state.paused ? '▶' : '❚❚';
+        document.getElementById('playText').textContent = state.paused ? 'Reanudar' : 'Pausar';
+      });
+
+      // Slider velocidad y presets
+      const speedSlider = document.getElementById('speedSlider');
+      speedSlider.addEventListener('input', e => setSpeedFromSlider(Number(e.target.value)));
+      document.querySelectorAll('.speed-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.dataset.speed);
+          speedSlider.value = val;
+          setSpeedFromSlider(val);
+        });
+      });
+
+      // Botones de Enfoque Rápido
+      document.querySelectorAll('.focus-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.focus;
+          if (mode === 'binary') focusOnRadiusAU(0.22);
+          else if (mode === 'block1') focusOnRadiusAU(1.05);
+          else if (mode === 'block2') focusOnRadiusAU(2.45);
+          else if (mode === 'block3') focusOnRadiusAU(38.0);
+          else if (mode === 'full') focusOnRadiusAU(57.0);
+        });
+      });
+
+      // Pestañas del panel izquierdo
+      const tabBodies = document.getElementById('tabBodies');
+      const tabLayers = document.getElementById('tabLayers');
+      const viewBodies = document.getElementById('viewBodies');
+      const viewLayers = document.getElementById('viewLayers');
+
+      tabBodies.addEventListener('click', () => {
+        tabBodies.className = 'py-2 text-cyan-300 border-b-2 border-cyan-400 bg-cyan-500/10';
+        tabLayers.className = 'py-2 text-slate-400 hover:text-slate-200';
+        viewBodies.classList.remove('hidden');
+        viewLayers.classList.add('hidden');
+      });
+      tabLayers.addEventListener('click', () => {
+        tabLayers.className = 'py-2 text-cyan-300 border-b-2 border-cyan-400 bg-cyan-500/10';
+        tabBodies.className = 'py-2 text-slate-400 hover:text-slate-200';
+        viewLayers.classList.remove('hidden');
+        viewBodies.classList.add('hidden');
+      });
+
+      // Plegar/desplegar panel izquierdo
+      let leftCollapsed = false;
+      document.getElementById('toggleLeftBtn').addEventListener('click', () => {
+        leftCollapsed = !leftCollapsed;
+        document.getElementById('leftPanelContent').classList.toggle('hidden', leftCollapsed);
+      });
+
+      // Checkboxes de capas
+      const layerMap = {
+        chkOrbits: 'orbits',
+        chkTrails: 'trails',
+        chkHabitable: 'habitable',
+        chkFrostLine: 'frostLine',
+        chkLagrange: 'lagrange',
+        chkBelts: 'belts',
+        chkLabels: 'labels'
+      };
+      Object.entries(layerMap).forEach(([chkId, key]) => {
+        document.getElementById(chkId).addEventListener('change', e => {
+          state.layers[key] = e.target.checked;
+        });
+      });
+
+      // Laboratorio de perturbaciones (masas estelares en vivo)
+      document.getElementById('sliderMassA').addEventListener('input', e => {
+        state.starMassA = Number(e.target.value);
+        bodies[0].massSolar = state.starMassA;
+        document.getElementById('lblMassA').textContent = `${state.starMassA.toFixed(2).replace('.', ',')} M☉`;
+        state.initialEnergy = computeTotalEnergy();
+      });
+      document.getElementById('sliderMassB').addEventListener('input', e => {
+        state.starMassB = Number(e.target.value);
+        bodies[1].massSolar = state.starMassB;
+        document.getElementById('lblMassB').textContent = `${state.starMassB.toFixed(2).replace('.', ',')} M☉`;
+        state.initialEnergy = computeTotalEnergy();
+      });
+      document.getElementById('btnResetSystem').addEventListener('click', () => {
+        state.starMassA = 1.00;
+        state.starMassB = 0.75;
+        document.getElementById('sliderMassA').value = 1.00;
+        document.getElementById('sliderMassB').value = 0.75;
+        document.getElementById('lblMassA').textContent = '1,00 M☉';
+        document.getElementById('lblMassB').textContent = '0,75 M☉';
+        initAsteroidBelts();
+        initPhysicsSystem();
+        selectBody(state.selectedBodyId, false);
+      });
+
+      // Controles del Inspector Derecho
+      document.getElementById('btnTrackSelected').addEventListener('click', () => {
+        state.trackSelected = !state.trackSelected;
+        updateTrackButton();
+      });
+      document.getElementById('btnCloseInspector').addEventListener('click', () => {
+        document.getElementById('rightInspector').classList.add('hidden');
+        document.getElementById('btnOpenInspector').classList.remove('hidden');
+      });
+      document.getElementById('btnOpenInspector').addEventListener('click', () => {
+        document.getElementById('rightInspector').classList.remove('hidden');
+        document.getElementById('btnOpenInspector').classList.add('hidden');
+      });
+    }
+
+    /**
+     * Arranque en window.onload
+     */
+    window.onload = function () {
+      resizeCanvas();
+      initBackgroundStars();
+      initAsteroidBelts();
+      initPhysicsSystem();
+      buildCatalogUI();
+      setupEvents();
+      setSpeedFromSlider(32);
+
+      // Seleccionar Planeta 2 (Troyano L4) inicialmente para mostrar telemetría y libración L4
+      selectBody('p2', false);
+      focusOnRadiusAU(56.0);
+      state.camera.zoom = state.camera.targetZoom;
+
+      // En pantallas móviles pequeñas, iniciar con el panel izquierdo plegado para máxima visibilidad
+      if (window.innerWidth < 768) {
+        document.getElementById('leftPanelContent').classList.add('hidden');
+      }
+
+      lastFrameTime = performance.now();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
